@@ -33,9 +33,10 @@ namespace SnakeMutationGame.Core
             IReadOnlyList<Position> walls,
             float mutationTimer,
             int mutationCount,
-            string mapName)
+            string mapName,
+            bool mapNameFlash = false)
         {
-            DrawHud(sb, score, mutationTimer, mutationCount, mapName, state);
+            DrawHud(sb, score, mutationTimer, mutationCount, mapName, mapNameFlash, state);
             DrawGrid(sb);
 
             if (walls != null)
@@ -66,7 +67,7 @@ namespace SnakeMutationGame.Core
         // HUD bar
         // -----------------------------------------------------------------------
         private void DrawHud(SpriteBatch sb, ScoreManager score, float mutationTimer,
-                             int mutationCount, string mapName, GameState state)
+                             int mutationCount, string mapName, bool mapNameFlash, GameState state)
         {
             // HUD background
             DrawRect(sb, 0, 0, GameConfig.ScreenWidth, GameConfig.HudHeight, GameConfig.ColorHud);
@@ -78,9 +79,10 @@ namespace SnakeMutationGame.Core
             string scoreText = $"SCORE  {score.Score:D5}";
             DrawText(sb, scoreText, 12, 12, GameConfig.ColorText);
 
-            // Center — Map name (or game title in Phase 1)
+            // Center — Map name (flashes bright for 2s after a mutation)
             string centerText = string.IsNullOrEmpty(mapName) ? "SNAKE MUTATION" : mapName.ToUpper();
-            DrawTextCentered(sb, centerText, GameConfig.ScreenWidth / 2, 12, GameConfig.ColorTextDim);
+            Color centerColor = mapNameFlash ? GameConfig.ColorMutationTimer : GameConfig.ColorTextDim;
+            DrawTextCentered(sb, centerText, GameConfig.ScreenWidth / 2, 12, centerColor);
 
             // Right — Mutation countdown
             Color timerColor = state == GameState.MutationWarning

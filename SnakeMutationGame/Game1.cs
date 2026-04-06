@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -17,19 +17,23 @@ namespace SnakeMutationGame
         private Food _food;
         private InputManager _inputManager;
         private ScoreManager _scoreManager;
+        private MapManager _mapManager;
         private Renderer _renderer;
 
-        // Game state
+        // State machine
         private GameState _gameState = GameState.Start;
 
         // Movement
         private float _moveTimer;
         private float _currentMoveInterval;
 
-        // Mutation (wired up but not active in Phase 1 — Phase 3 will drive these)
+        // Mutation
         private float _mutationTimer;
-        private int _mutationCount;
-        private string _currentMapName = string.Empty;
+        private int   _mutationCount;
+
+        // Map name flash — shows bright for 2s after a mutation, then dims
+        private float _mapNameFlashTimer;
+        private const float MapNameFlashDuration = 2f;
 
         public Game1()
         {
@@ -38,6 +42,9 @@ namespace SnakeMutationGame
             IsMouseVisible = false;
         }
 
+        // -----------------------------------------------------------------------
+        // Lifecycle
+        // -----------------------------------------------------------------------
         protected override void Initialize()
         {
             _graphics.PreferredBackBufferWidth  = GameConfig.ScreenWidth;
@@ -49,6 +56,7 @@ namespace SnakeMutationGame
             _food         = new Food();
             _inputManager = new InputManager();
             _scoreManager = new ScoreManager();
+            _mapManager   = new MapManager();
 
             base.Initialize();
         }
@@ -99,23 +107,34 @@ namespace SnakeMutationGame
 
         private void UpdatePlaying(float dt)
         {
-            // --- Mutation timer (Phase 3 will act on this; here we just track it) ---
+            // --- Mutation countdown ---
             _mutationTimer -= dt;
+            _mapNameFlashTimer = Math.Max(0f, _mapNameFlashTimer - dt);
+
+            // Transition into warning window
             if (_mutationTimer <= GameConfig.MutationWarningDuration && _gameState == GameState.Playing)
                 _gameState = GameState.MutationWarning;
+
+            // Fire the mutation
+            if (_mutationTimer <= 0f)
+            {
+                FireMutation();
+                _mutationTimer = GameConfig.MutationInterval;
+                _gameState = GameState.Playing;
+            }
 
             // --- Movement tick ---
             _moveTimer += dt;
             if (_moveTimer < _currentMoveInterval) return;
             _moveTimer -= _currentMoveInterval;
 
-            // Apply buffered direction input
+            // Apply buffered direction
             var input = _inputManager.ConsumeInput();
             if (input.HasValue)
                 _snake.SetDirection(input.Value);
 
-            // Move snake — no walls in Phase 1
-            bool alive = _snake.Move(walls: null);
+            // Move — pass current map's walls (empty list for Open Arena)
+            bool alive = _snake.Move(_mapManager.Current.Walls);
             if (!alive)
             {
                 _scoreManager.RegisterGameOver();
@@ -123,26 +142,48 @@ namespace SnakeMutationGame
                 return;
             }
 
-            // Food eaten?
+            // Food eaten
             if (_snake.Head == _food.Position)
             {
                 _snake.Grow();
                 _scoreManager.AddPoints(GameConfig.PointsPerFood);
-                _food.Spawn(_snake.Body, walls: null);
+                _food.Spawn(_snake.Body, _mapManager.Current.Walls);
+            }
+        }
+
+        private void FireMutation()
+        {
+            bool switched = _mapManager.TrySwitchMap(_snake.Body, _food.Position);
+
+            if (switched)
+            {
+                _mutationCount++;
+
+                // Gradually increase speed each mutation
+                _currentMoveInterval = Math.Max(
+                    GameConfig.MinMoveInterval,
+                    _currentMoveInterval - GameConfig.SpeedIncreasePerMutation);
+
+                // If food landed under a new wall, respawn it
+                if (_mapManager.Current.IsWall(_food.Position))
+                    _food.Spawn(_snake.Body, _mapManager.Current.Walls);
+
+                _mapNameFlashTimer = MapNameFlashDuration;
             }
         }
 
         private void StartGame()
         {
+            _mapManager   = new MapManager(); // reset to Open Arena
             _snake.Reset();
-            _food.Spawn(_snake.Body, walls: null);
+            _food.Spawn(_snake.Body, _mapManager.Current.Walls);
             _scoreManager.Reset();
 
-            _moveTimer            = 0f;
-            _currentMoveInterval  = GameConfig.MoveInterval;
-            _mutationTimer        = GameConfig.MutationInterval;
-            _mutationCount        = 0;
-            _currentMapName       = string.Empty;
+            _moveTimer         = 0f;
+            _currentMoveInterval = GameConfig.MoveInterval;
+            _mutationTimer     = GameConfig.MutationInterval;
+            _mutationCount     = 0;
+            _mapNameFlashTimer = 0f;
 
             _gameState = GameState.Playing;
         }
@@ -161,10 +202,11 @@ namespace SnakeMutationGame
                 _snake,
                 _food,
                 _scoreManager,
-                walls: null,
-                mutationTimer: _mutationTimer,
-                mutationCount: _mutationCount,
-                mapName: _currentMapName);
+                walls:          _mapManager.Current.Walls,
+                mutationTimer:  _mutationTimer,
+                mutationCount:  _mutationCount,
+                mapName:        _mapManager.Current.Name,
+                mapNameFlash:   _mapNameFlashTimer > 0f);
             _spriteBatch.End();
 
             base.Draw(gameTime);
