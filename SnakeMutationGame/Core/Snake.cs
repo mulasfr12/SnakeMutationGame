@@ -27,29 +27,24 @@ namespace SnakeMutationGame.Core
             int startX = GameConfig.GridColumns / 2;
             int startY = GameConfig.GridRows / 2;
 
-            // Head first, then body segments trailing to the left
             for (int i = 0; i < GameConfig.StartLength; i++)
                 _body.Add(new Position(startX - i, startY));
         }
 
-        // Returns false if the move results in a collision (game over).
         public bool Move(IReadOnlyList<Position> walls = null)
         {
             var newHead = NextHeadPosition();
 
-            // Bounds check
             if (newHead.X < 0 || newHead.X >= GameConfig.GridColumns ||
                 newHead.Y < 0 || newHead.Y >= GameConfig.GridRows)
                 return false;
 
-            // Wall check
             if (walls != null)
             {
                 foreach (var w in walls)
                     if (w == newHead) return false;
             }
 
-            // Self-collision check — exclude the tail only if it will move away this tick
             int checkLength = _pendingGrowth > 0 ? _body.Count : _body.Count - 1;
             for (int i = 0; i < checkLength; i++)
                 if (_body[i] == newHead) return false;
@@ -64,10 +59,8 @@ namespace SnakeMutationGame.Core
             return true;
         }
 
-        // Queue one extra segment to be added on the next move tick.
         public void Grow() => _pendingGrowth++;
 
-        // Applies a direction change; silently ignores direct reversals.
         public void SetDirection(Direction requested)
         {
             if (requested != Opposite(Direction))

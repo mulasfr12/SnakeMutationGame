@@ -21,24 +21,21 @@ namespace SnakeMutationGame.Core
             _pixel.SetData(new[] { Color.White });
         }
 
-        // -----------------------------------------------------------------------
-        // Main entry point
-        // -----------------------------------------------------------------------
         public void Draw(
-            SpriteBatch     sb,
-            GameState       state,
-            Snake           snake,
-            Food            food,
-            SpecialFood     specialFood,
-            ScoreManager    score,
-            MapManager      mapManager,
-            ThemeManager    theme,
-            float           mutationTimer,
-            int             mutationCount,
-            bool            mapNameFlash,
-            float           wallFlashPhase,     // 0..1 oscillating value for pending-wall blink
-            float           speedUpTimer,
-            bool            isMuted)
+            SpriteBatch  sb,
+            GameState    state,
+            Snake        snake,
+            Food         food,
+            SpecialFood  specialFood,
+            ScoreManager score,
+            MapManager   mapManager,
+            ThemeManager theme,
+            float        mutationTimer,
+            int          mutationCount,
+            bool         mapNameFlash,
+            float        wallFlashPhase,
+            float        speedUpTimer,
+            bool         isMuted)
         {
             var t = theme.Current;
 
@@ -70,9 +67,6 @@ namespace SnakeMutationGame.Core
             }
         }
 
-        // -----------------------------------------------------------------------
-        // HUD
-        // -----------------------------------------------------------------------
         private void DrawHud(
             SpriteBatch sb, ColorTheme t, ScoreManager score,
             float mutationTimer, int mutationCount,
@@ -82,19 +76,13 @@ namespace SnakeMutationGame.Core
             DrawRect(sb, 0, 0, GameConfig.ScreenWidth, GameConfig.HudHeight, t.Hud);
             DrawRect(sb, 0, GameConfig.HudHeight - 1, GameConfig.ScreenWidth, 1, t.HudBorder);
 
-            // Left column — score + survival time
-            string scoreText = $"SCORE  {score.Score:D5}";
-            DrawText(sb, scoreText, 12, 8, t.Text);
+            DrawText(sb, $"SCORE  {score.Score:D5}", 12, 8, t.Text);
+            DrawText(sb, FormatTime(score.SurvivalTime), 12, 26, t.TextDim, 0.85f);
 
-            string timeText = FormatTime(score.SurvivalTime);
-            DrawText(sb, timeText, 12, 26, t.TextDim, 0.85f);
-
-            // Centre — map name
-            Color nameColor = mapNameFlash ? t.Accent : t.TextDim;
+            Color nameColor  = mapNameFlash ? t.Accent : t.TextDim;
             string centerText = string.IsNullOrEmpty(mapName) ? "SNAKE MUTATION" : mapName;
             DrawTextCentered(sb, centerText, GameConfig.ScreenWidth / 2, 17, nameColor);
 
-            // Right column — mutation countdown + mute indicator
             Color timerColor = state == GameState.MutationWarning ? t.Accent : t.TextDim;
             string timerText = mutationTimer <= 0
                 ? "NEXT MAP  --"
@@ -104,14 +92,10 @@ namespace SnakeMutationGame.Core
             if (isMuted)
                 DrawTextRight(sb, "MUTE", GameConfig.ScreenWidth - 12, 26, t.TextDim, 0.85f);
 
-            // Speed-up flash
             if (speedUpTimer > 0f)
                 DrawTextCentered(sb, "SPEED UP!", GameConfig.ScreenWidth / 2, 28, t.SpeedUp, 0.9f);
         }
 
-        // -----------------------------------------------------------------------
-        // Grid
-        // -----------------------------------------------------------------------
         private void DrawGrid(SpriteBatch sb, ColorTheme t)
         {
             DrawRect(sb, 0, GameConfig.HudHeight, GridPixelWidth, GridPixelHeight, t.Background);
@@ -123,25 +107,19 @@ namespace SnakeMutationGame.Core
                 DrawRect(sb, col * GameConfig.CellSize, GameConfig.HudHeight, 1, GridPixelHeight, t.Grid);
         }
 
-        // -----------------------------------------------------------------------
-        // Walls — current walls solid, pending walls flashing
-        // -----------------------------------------------------------------------
         private void DrawWalls(
             SpriteBatch sb, ColorTheme t,
             IReadOnlyList<Position> walls,
             MapManager mapManager,
             float wallFlashPhase)
         {
-            // Current map walls
             foreach (var w in walls)
                 DrawCell(sb, w, t.Wall, 0);
 
-            // Pending walls (not already a wall on current map) — blink
             var pending = mapManager.Pending;
             if (pending == null) return;
 
-            bool flashOn = wallFlashPhase < 0.5f;
-            if (!flashOn) return;
+            if (wallFlashPhase >= 0.5f) return;
 
             Color flashColor = new Color(t.Accent.R, t.Accent.G, t.Accent.B, (byte)160);
             foreach (var w in pending.Walls)
@@ -151,9 +129,6 @@ namespace SnakeMutationGame.Core
             }
         }
 
-        // -----------------------------------------------------------------------
-        // Food
-        // -----------------------------------------------------------------------
         private void DrawFood(SpriteBatch sb, ColorTheme t, Food food)
         {
             DrawCell(sb, food.Position, t.Food, GameConfig.CellPadding + 2);
@@ -161,53 +136,43 @@ namespace SnakeMutationGame.Core
 
         private void DrawSpecialFood(SpriteBatch sb, ColorTheme t, SpecialFood sf)
         {
-            // Pulse size based on remaining lifetime (shrinks toward expiry)
-            int pulse = (int)(sf.LifeFraction * 3);   // 0, 1, 2, or 3 extra pixels padding
+            int pulse   = (int)(sf.LifeFraction * 3);
             int padding = GameConfig.CellPadding + (3 - pulse);
             DrawCell(sb, sf.Position, t.SpecialFood, padding);
 
-            // Small countdown bar underneath the cell
-            int barX = sf.Position.X * GameConfig.CellSize + 2;
-            int barY = sf.Position.Y * GameConfig.CellSize + GameConfig.HudHeight
-                       + GameConfig.CellSize - 5;
+            int barX     = sf.Position.X * GameConfig.CellSize + 2;
+            int barY     = sf.Position.Y * GameConfig.CellSize + GameConfig.HudHeight + GameConfig.CellSize - 5;
             int barFullW = GameConfig.CellSize - 4;
-            int barW = (int)(sf.LifeFraction * barFullW);
+            int barW     = (int)(sf.LifeFraction * barFullW);
             DrawRect(sb, barX, barY, barFullW, 3, new Color(80, 80, 80));
             if (barW > 0)
                 DrawRect(sb, barX, barY, barW, 3, t.SpecialFood);
         }
 
-        // -----------------------------------------------------------------------
-        // Snake
-        // -----------------------------------------------------------------------
         private void DrawSnake(SpriteBatch sb, ColorTheme t, Snake snake)
         {
             for (int i = 0; i < snake.Body.Count; i++)
             {
                 bool isHead = i == 0;
-                Color color  = isHead ? t.SnakeHead : t.SnakeBody;
-                int padding  = isHead ? 1 : GameConfig.CellPadding;
+                Color color = isHead ? t.SnakeHead : t.SnakeBody;
+                int padding = isHead ? 1 : GameConfig.CellPadding;
                 DrawCell(sb, snake.Body[i], color, padding);
             }
         }
 
-        // -----------------------------------------------------------------------
-        // Overlay screens
-        // -----------------------------------------------------------------------
         private void DrawStartScreen(SpriteBatch sb, ColorTheme t, int highScore)
         {
             DrawOverlay(sb, t);
 
-            int cx = GameConfig.ScreenWidth / 2;
+            int cx = GameConfig.ScreenWidth  / 2;
             int cy = GameConfig.ScreenHeight / 2;
 
             DrawTextCentered(sb, "SNAKE MUTATION", cx, cy - 70, t.SnakeHead, 2f);
             DrawTextCentered(sb, "A snake game where the map fights back", cx, cy - 22, t.TextDim, 0.9f);
-
-            DrawTextCentered(sb, "ARROW KEYS / WASD   Move",    cx, cy + 18, t.Text);
-            DrawTextCentered(sb, "P / ESC              Pause",   cx, cy + 38, t.Text);
-            DrawTextCentered(sb, "T                    Theme",   cx, cy + 58, t.Text);
-            DrawTextCentered(sb, "M                    Mute",    cx, cy + 78, t.Text);
+            DrawTextCentered(sb, "ARROW KEYS / WASD   Move",  cx, cy + 18, t.Text);
+            DrawTextCentered(sb, "P / ESC              Pause", cx, cy + 38, t.Text);
+            DrawTextCentered(sb, "T                    Theme", cx, cy + 58, t.Text);
+            DrawTextCentered(sb, "M                    Mute",  cx, cy + 78, t.Text);
 
             if (highScore > 0)
                 DrawTextCentered(sb, $"BEST  {highScore:D5}", cx, cy + 108, t.HighScore, 1.1f);
@@ -219,7 +184,7 @@ namespace SnakeMutationGame.Core
         {
             DrawOverlay(sb, t);
 
-            int cx = GameConfig.ScreenWidth / 2;
+            int cx = GameConfig.ScreenWidth  / 2;
             int cy = GameConfig.ScreenHeight / 2;
 
             DrawTextCentered(sb, "PAUSED", cx, cy - 30, t.Text, 2f);
@@ -230,11 +195,10 @@ namespace SnakeMutationGame.Core
         {
             DrawOverlay(sb, t);
 
-            int cx = GameConfig.ScreenWidth / 2;
+            int cx = GameConfig.ScreenWidth  / 2;
             int cy = GameConfig.ScreenHeight / 2;
 
             DrawTextCentered(sb, "GAME OVER", cx, cy - 70, t.GameOverTitle, 2f);
-
             DrawTextCentered(sb, $"SCORE   {score.Score:D5}", cx, cy - 8,  t.Text, 1.4f);
             DrawTextCentered(sb, $"TIME    {FormatTime(score.SurvivalTime)}", cx, cy + 30, t.TextDim);
 
@@ -249,21 +213,17 @@ namespace SnakeMutationGame.Core
 
         private void DrawMutationWarning(SpriteBatch sb, ColorTheme t, float mutationTimer)
         {
-            DrawRect(sb, 0, GameConfig.HudHeight,
-                     GameConfig.ScreenWidth, GridPixelHeight,
+            DrawRect(sb, 0, GameConfig.HudHeight, GameConfig.ScreenWidth, GridPixelHeight,
                      new Color(t.Accent.R, t.Accent.G, t.Accent.B, (byte)18));
 
-            int cx = GameConfig.ScreenWidth / 2;
-            int cy = GameConfig.HudHeight + GridPixelHeight / 2 - 20;
+            int cx      = GameConfig.ScreenWidth / 2;
+            int cy      = GameConfig.HudHeight + GridPixelHeight / 2 - 20;
+            int seconds = (int)mutationTimer + 1;
 
             DrawTextCentered(sb, "MAP MUTATION INCOMING", cx, cy - 36, t.Accent, 1.2f);
-            int seconds = (int)mutationTimer + 1;
             DrawTextCentered(sb, seconds.ToString(), cx, cy + 6, t.Accent, 3f);
         }
 
-        // -----------------------------------------------------------------------
-        // Helpers
-        // -----------------------------------------------------------------------
         private void DrawCell(SpriteBatch sb, Position pos, Color color, int padding)
         {
             int x    = pos.X * GameConfig.CellSize + padding;

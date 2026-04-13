@@ -15,7 +15,6 @@ namespace SnakeMutationGame.Core
             Position = new Position(0, 0);
         }
 
-        // Picks a random empty cell that is not occupied by the snake or any wall.
         public void Spawn(IReadOnlyList<Position> snakeBody, IReadOnlyList<Position> walls)
         {
             var occupied = new HashSet<Position>(snakeBody);

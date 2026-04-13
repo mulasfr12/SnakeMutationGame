@@ -4,21 +4,18 @@ using SnakeMutationGame.Models;
 
 namespace SnakeMutationGame.Core
 {
-    // Golden food that appears with 20% chance after regular food is eaten.
-    // Worth 50 points but expires after 8 seconds if not collected.
     public class SpecialFood
     {
         private static readonly Random _random = new Random();
 
-        public const int Points         = 50;
-        public const float SpawnChance  = 0.20f;
-        public const float Lifetime     = 8f;
+        public const int   Points      = 50;
+        public const float SpawnChance = 0.20f;
+        public const float Lifetime    = 8f;
 
         public Position Position  { get; private set; }
-        public bool IsActive      { get; private set; }
-        public float TimeLeft     { get; private set; }
+        public bool     IsActive  { get; private set; }
+        public float    TimeLeft  { get; private set; }
 
-        // Fraction of lifetime remaining — used for pulsing render effect
         public float LifeFraction => IsActive ? TimeLeft / Lifetime : 0f;
 
         public void Update(float dt)
@@ -28,7 +25,6 @@ namespace SnakeMutationGame.Core
             if (TimeLeft <= 0f) Despawn();
         }
 
-        // Called after the player eats regular food. Returns true if spawned.
         public bool TrySpawn(IReadOnlyList<Position> snakeBody, IReadOnlyList<Position> walls)
         {
             if (IsActive) return false;
@@ -43,7 +39,6 @@ namespace SnakeMutationGame.Core
             return true;
         }
 
-        // Forcibly despawn — called after a map mutation so it never sits on a wall
         public void Despawn()
         {
             IsActive = false;

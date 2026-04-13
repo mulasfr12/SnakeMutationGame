@@ -11,9 +11,9 @@ namespace SnakeMutationGame.Core
                 "SnakeMutationGame",
                 "highscore.dat");
 
-        public int   Score        { get; private set; }
-        public int   HighScore    { get; private set; }
-        public float SurvivalTime { get; private set; }  // seconds alive this run
+        public int   Score          { get; private set; }
+        public int   HighScore      { get; private set; }
+        public float SurvivalTime   { get; private set; }
         public bool  IsNewHighScore { get; private set; }
 
         public ScoreManager()
@@ -25,7 +25,6 @@ namespace SnakeMutationGame.Core
 
         public void UpdateSurvivalTime(float dt) => SurvivalTime += dt;
 
-        // Call when the game ends.
         public void RegisterGameOver()
         {
             IsNewHighScore = Score > HighScore;
@@ -43,9 +42,6 @@ namespace SnakeMutationGame.Core
             IsNewHighScore = false;
         }
 
-        // -----------------------------------------------------------------------
-        // Persistence
-        // -----------------------------------------------------------------------
         private static int LoadHighScore()
         {
             try
@@ -56,7 +52,7 @@ namespace SnakeMutationGame.Core
                     if (int.TryParse(text, out int v)) return Math.Max(0, v);
                 }
             }
-            catch { /* first run or corrupted file — treat as zero */ }
+            catch { }
             return 0;
         }
 
@@ -67,7 +63,7 @@ namespace SnakeMutationGame.Core
                 Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
                 File.WriteAllText(SavePath, score.ToString());
             }
-            catch { /* best-effort — if the write fails the game still runs */ }
+            catch { }
         }
     }
 }

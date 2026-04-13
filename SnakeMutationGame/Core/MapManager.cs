@@ -4,20 +4,15 @@ using SnakeMutationGame.Models;
 
 namespace SnakeMutationGame.Core
 {
-    // Grid reference: 25 columns (0-24), 18 rows (0-17).
-    // Snake spawns at (12, 9) facing right — all layouts are safe there on their own.
     public class MapManager
     {
         private static readonly Random _random = new Random();
 
         private readonly List<MapLayout> _layouts;
-        private int _currentIndex = 0;  // starts on Open Arena
-        private int _pendingIndex = -1; // chosen during warning window, -1 = not yet picked
+        private int _currentIndex = 0;
+        private int _pendingIndex = -1;
 
         public MapLayout Current => _layouts[_currentIndex];
-
-        // The layout that will be applied at mutation time — available during warning window
-        // so the renderer can flash the incoming walls.
         public MapLayout Pending => _pendingIndex >= 0 ? _layouts[_pendingIndex] : null;
 
         public MapManager()
@@ -25,8 +20,6 @@ namespace SnakeMutationGame.Core
             _layouts = BuildLayouts();
         }
 
-        // Call at the start of the warning window to pick the next map.
-        // Returns true if a valid candidate was found; false means we stay on current.
         public bool PrepareNextMap(IReadOnlyList<Position> snakeBody, Position foodPos)
         {
             var candidates = new List<int>(_layouts.Count - 1);
@@ -44,12 +37,10 @@ namespace SnakeMutationGame.Core
                 }
             }
 
-            _pendingIndex = -1; // no safe map found — stay on current
+            _pendingIndex = -1;
             return false;
         }
 
-        // Apply the pending map. Call when the mutation timer hits zero.
-        // Returns true if the map actually changed.
         public bool CommitMutation()
         {
             if (_pendingIndex < 0) return false;
@@ -58,13 +49,9 @@ namespace SnakeMutationGame.Core
             return true;
         }
 
-        // Convenience: tells renderer whether an incoming wall cell should flash.
         public bool IsPendingWall(Position pos) =>
             _pendingIndex >= 0 && _layouts[_pendingIndex].IsWall(pos);
 
-        // -----------------------------------------------------------------------
-        // Fairness check
-        // -----------------------------------------------------------------------
         private static bool IsSafe(MapLayout layout, IReadOnlyList<Position> snakeBody, Position foodPos)
         {
             if (layout.IsWall(foodPos)) return false;
@@ -73,9 +60,6 @@ namespace SnakeMutationGame.Core
             return true;
         }
 
-        // -----------------------------------------------------------------------
-        // Preset map definitions
-        // -----------------------------------------------------------------------
         private static List<MapLayout> BuildLayouts()
         {
             return new List<MapLayout>
@@ -89,11 +73,9 @@ namespace SnakeMutationGame.Core
             };
         }
 
-        // 1. Open Arena — no obstacles; guaranteed-safe fallback
         private static MapLayout BuildOpenArena() =>
             new MapLayout("OPEN ARENA", Array.Empty<Position>());
 
-        // 2. Center Box — hollow 5×5 rectangle centred at (12, 9)
         private static MapLayout BuildCenterBox()
         {
             var walls = new List<Position>();
@@ -110,7 +92,6 @@ namespace SnakeMutationGame.Core
             return new MapLayout("CENTER BOX", walls);
         }
 
-        // 3. Side Pillars — vertical walls with a passage gap through rows 8-10
         private static MapLayout BuildSidePillars()
         {
             var walls = new List<Position>();
@@ -123,7 +104,6 @@ namespace SnakeMutationGame.Core
             return new MapLayout("SIDE PILLARS", walls);
         }
 
-        // 4. Cross Map — plus sign with open centre passage
         private static MapLayout BuildCrossMap()
         {
             var walls = new List<Position>();
@@ -134,7 +114,6 @@ namespace SnakeMutationGame.Core
             return new MapLayout("CROSS MAP", walls);
         }
 
-        // 5. Corridors — two horizontal dividers, each with a centre gap
         private static MapLayout BuildCorridors()
         {
             var walls = new List<Position>();
@@ -147,7 +126,6 @@ namespace SnakeMutationGame.Core
             return new MapLayout("CORRIDORS", walls);
         }
 
-        // 6. Four Corners — solid blocks in each corner
         private static MapLayout BuildFourCorners()
         {
             var walls = new List<Position>();
